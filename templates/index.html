@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Secure Local RAG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col">
+    <div class="bg-blue-600 text-white p-4 flex justify-between">
+        <h1 class="font-bold">Local AI Assistant</h1>
+        <input type="file" id="fileInput" onchange="uploadFile()">
+    </div>
+
+    <div id="chat" class="flex-1 overflow-y-auto p-6 space-y-4"></div>
+
+    <div class="p-4 bg-white border-t flex gap-2">
+        <button onclick="startVoice()" class="p-2 bg-gray-200 rounded">🎤</button>
+        <input id="userInput" class="flex-1 border p-2 rounded" placeholder="Ask Llama...">
+        <button onclick="ask()" class="bg-blue-600 text-white px-4 py-2 rounded">Send</button>
+    </div>
+
+    <script>
+        async function uploadFile() {
+            const file = document.getElementById('fileInput').files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+            addMsg('bot', 'Indexing...');
+            await fetch('/upload', {method: 'POST', body: formData});
+            addMsg('bot', 'Ready!');
+        }
+
+        async function ask() {
+            const query = document.getElementById('userInput').value;
+            addMsg('user', query);
+            document.getElementById('userInput').value = '';
+            
+            const res = await fetch('/query', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({query})
+            });
+            const data = await res.json();
+            addMsg('bot', data.answer);
+        }
+
+        function addMsg(role, text) {
+            const chat = document.getElementById('chat');
+            chat.innerHTML += `<div class="${role == 'user' ? 'text-right' : ''}"><p class="inline-block p-2 rounded ${role == 'user' ? 'bg-blue-500 text-white' : 'bg-gray-200'}">${text}</p></div>`;
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function startVoice() {
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.onresult = (event) => {
+                document.getElementById('userInput').value = event.results[0][0].transcript;
+                ask();
+            };
+            recognition.start();
+        }
+    </script>
+</body>
+</html>
